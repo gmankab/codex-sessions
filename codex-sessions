@@ -1,0 +1,41 @@
+#!/usr/bin/env -S uv run --script
+# SPDX-License-Identifier: AGPL-3.0-only
+# /// script
+# dependencies = ["rich"]
+# ///
+
+import os
+import signal
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+from rich.console import Console
+from rich.table import Table
+
+signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+console = Console(markup=False, highlight=False, emoji=False)
+table = Table(box=None, pad_edge=False, expand=True)
+table.add_column("ID", style="cyan", no_wrap=True)
+table.add_column("Date", style="green", no_wrap=True)
+table.add_column("Name", style="bold", ratio=1, overflow="fold")
+table.add_column("Path", style="dim", ratio=1, overflow="fold")
+root = os.getenv("CODEX_SQLITE_HOME") or os.getenv("CODEX_HOME") or "~/.var/app/com.openai.codex/config/codex"
+db = Path(root).expanduser() / "state_5.sqlite"
+query = """
+    SELECT id, datetime(updated_at, 'unixepoch', 'localtime'), name, cwd
+    FROM threads WHERE name <> '' AND (? OR cwd = ?)
+    ORDER BY updated_at_ms DESC, id DESC
+"""
+
+with sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True) as conn:
+    for row in conn.execute(query, ("--all" in sys.argv[1:], os.getcwd())):
+        if console.is_terminal:
+            table.add_row(*row)
+        else:
+            print(*row, sep="\t")
+
+if table.row_count:
+    with console.capture() as output:
+        console.print(table)
+    subprocess.run(["less", "-RX"], input=output.get(), text=True)
