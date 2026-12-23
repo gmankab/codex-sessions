@@ -38,4 +38,4 @@ with sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True) as conn:
 if table.row_count:
     with console.capture() as output:
         console.print(table)
-    subprocess.run(["less", "-RX"], input=output.get(), text=True)
+    subprocess.run(["less"], input=output.get(), text=True)
